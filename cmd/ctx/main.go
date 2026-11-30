@@ -5,19 +5,11 @@
 package main
 
 import (
-	"fmt"
-
 	"github.com/vlebo/ctx/internal/cli"
-)
-
-// Build information set at build time via -ldflags.
-var (
-	version = "dev"
-	commit  = "none"
-	date    = "unknown"
+	"github.com/vlebo/ctx/internal/version"
 )
 
 func main() {
-	cli.Version = fmt.Sprintf("%s (commit: %s, built: %s)", version, commit, date)
+	cli.Version = version.String()
 	cli.Execute()
 }
