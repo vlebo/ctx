@@ -31,6 +31,7 @@ func installMock(t *testing.T) (recordDir string) {
 	}
 	t.Setenv("PATH", bin+":/usr/bin:/bin")
 	t.Setenv("GORACE", "atexit_sleep_ms=0") // the mock is this (race-built) test binary
+	t.Setenv("GOCOVERDIR", t.TempDir())     // and may be built with -cover
 	recordDir = t.TempDir()
 	t.Setenv(aitest.EnvRecordDir, recordDir)
 	return recordDir

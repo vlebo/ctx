@@ -33,11 +33,12 @@ type harness struct {
 	bin     string
 	records string
 	work    string
+	cover   string
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{t: t, home: t.TempDir(), bin: t.TempDir(), records: t.TempDir(), work: t.TempDir()}
+	h := &harness{t: t, home: t.TempDir(), bin: t.TempDir(), records: t.TempDir(), work: t.TempDir(), cover: t.TempDir()}
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +64,9 @@ func (h *harness) env(extra ...string) []string {
 		// The race detector sleeps 1s at exit by default; the test binary
 		// runs as both ctx and the mock, so skip that wait.
 		"GORACE=atexit_sleep_ms=0",
+		// With -cover (as in CI) the test binary, run as ctx or the mock,
+		// warns on stderr at exit unless GOCOVERDIR is set.
+		"GOCOVERDIR=" + h.cover,
 		aitest.EnvRecordDir + "=" + h.records,
 		"ANTHROPIC_API_KEY=" + secretValue,
 	}, extra...)
