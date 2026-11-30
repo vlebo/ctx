@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	// Version is set at build time.
+	// Version is set by main from the Go build info (see internal/version).
 	Version = "dev"
 
 	cfgManager *config.Manager

@@ -19,11 +19,10 @@ builds:
     goarch:
       - amd64
       - arm64
+    # Version, commit and date come from the Go build info embedded by the
+    # toolchain (see internal/version), so no -X flags are needed.
     ldflags:
       - -s -w
-      - -X 'main.version={{.Version}}'
-      - -X 'main.commit={{.ShortCommit}}'
-      - -X 'main.date={{.Date}}'
 
 archives:
   - formats: [tar.gz]
