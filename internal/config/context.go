@@ -5,7 +5,10 @@ package config
 
 import (
 	"fmt"
+	"sort"
 	"strings"
+
+	"github.com/vlebo/ctx/internal/ai"
 )
 
 // ContextSummary provides a summary of a context for display purposes.
@@ -314,6 +317,25 @@ func FormatContextDetails(ctx *ContextConfig) string {
 		}
 	}
 
+	// AI assistants
+	if len(ctx.AI) > 0 {
+		sb.WriteString("\nAI:\n")
+		providers := make([]string, 0, len(ctx.AI))
+		for p := range ctx.AI {
+			providers = append(providers, p)
+		}
+		sort.Strings(providers)
+		for _, p := range providers {
+			ref := ctx.AI[p]
+			switch {
+			case ref == nil || ref.Disabled:
+				sb.WriteString(fmt.Sprintf("  %s: disabled\n", p))
+			default:
+				sb.WriteString(fmt.Sprintf("  %s: %s\n", p, ref.Profile))
+			}
+		}
+	}
+
 	// Proxy
 	if ctx.Proxy != nil {
 		sb.WriteString("\nProxy:\n")
@@ -433,6 +455,20 @@ func ValidateContext(ctx *ContextConfig) error {
 		}
 		if cloudConfigs > 1 {
 			return fmt.Errorf("kubernetes: only one of aks, eks, or gke can be configured")
+		}
+	}
+
+	// Validate AI profile references (existence is checked on activation,
+	// against the AI profile registry)
+	for provider, ref := range ctx.AI {
+		if ref == nil || ref.Disabled {
+			continue
+		}
+		if ref.Profile == "" {
+			return fmt.Errorf("ai.%s.profile is required (or set disabled: true)", provider)
+		}
+		if err := ai.ValidateName(ref.Profile); err != nil {
+			return fmt.Errorf("ai.%s: %w", provider, err)
 		}
 	}
 

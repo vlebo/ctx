@@ -6,6 +6,7 @@ package cli
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
+	"github.com/vlebo/ctx/internal/ai"
 	"github.com/vlebo/ctx/internal/cloud"
 	"github.com/vlebo/ctx/internal/config"
 )
@@ -298,6 +300,13 @@ func switchContext(mgr *config.Manager, ctx *config.ContextConfig) ([]string, er
 		}
 	}
 
+	// Check AI profile references (the profiles are applied per shell by
+	// the shell hook through 'ctx ai sync', not written to the env file)
+	if err := checkContextAI(mgr, ctx); err != nil {
+		yellow.Fprintf(os.Stderr, "⚠ AI profiles: %v\n", err)
+		failures = append(failures, "AI")
+	}
+
 	// If there were failures, ask user if they want to continue
 	if len(failures) > 0 {
 		if !confirmContinueWithFailures(failures) {
@@ -329,6 +338,33 @@ func switchContext(mgr *config.Manager, ctx *config.ContextConfig) ([]string, er
 	sendCloudEvents(mgr, ctx, failures)
 
 	return failures, nil
+}
+
+// checkContextAI verifies that every AI profile the context selects belongs
+// to an implemented provider and is registered.
+func checkContextAI(mgr *config.Manager, ctx *config.ContextConfig) error {
+	active := ctx.ActiveAI()
+	if len(active) == 0 {
+		return nil
+	}
+	reg, err := ai.NewStore(mgr.ConfigDir()).Load()
+	if err != nil {
+		return err
+	}
+	var problems []string
+	for _, provider := range sortedStringKeys(active) {
+		if _, err := ai.GetProvider(provider); err != nil {
+			problems = append(problems, err.Error())
+			continue
+		}
+		if _, err := reg.Get(provider, active[provider]); err != nil {
+			problems = append(problems, err.Error())
+		}
+	}
+	if len(problems) > 0 {
+		return errors.New(strings.Join(problems, "; "))
+	}
+	return nil
 }
 
 // sendCloudEvents sends audit event and starts heartbeat to ctx-cloud.
@@ -1150,6 +1186,15 @@ func printSwitchSuccess(ctx *config.ContextConfig, failures []string) {
 			fmt.Printf(" (namespace: %s)", ctx.Vault.Namespace)
 		}
 		fmt.Println()
+	}
+
+	// AI assistants (applied in the shell by the shell hook)
+	if !failed("AI") {
+		active := ctx.ActiveAI()
+		for _, provider := range sortedStringKeys(active) {
+			green.Print("✓ ")
+			fmt.Printf("%s: %s\n", aiDisplayName(provider), active[provider])
+		}
 	}
 
 	// Git identity

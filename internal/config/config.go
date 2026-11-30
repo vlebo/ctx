@@ -720,6 +720,14 @@ func expandStructVars(v reflect.Value, vars map[string]string, fieldName string)
 		}
 
 	case reflect.Map:
+		if v.Type().Elem().Kind() == reflect.Ptr {
+			// Maps of pointers to structs (for example ai:) are expanded in
+			// place through the pointer.
+			for _, key := range v.MapKeys() {
+				expandStructVars(v.MapIndex(key), vars, fieldName)
+			}
+			return
+		}
 		if v.Type().Key().Kind() == reflect.String && v.Type().Elem().Kind() == reflect.String {
 			for _, key := range v.MapKeys() {
 				val := v.MapIndex(key).String()

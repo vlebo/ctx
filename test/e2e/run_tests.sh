@@ -771,6 +771,84 @@ EOF
     assert_eq "$?" "4" "Declined confirmation exits 4"
 }
 
+test_ai_profiles() {
+    log_section "Test: AI profiles (mock Claude Code)"
+
+    # Runs in its own HOME with a mock claude, so neither the real
+    # ~/.config/ctx nor an existing ~/.claude is touched.
+    local ai_home ai_bin out code
+    ai_home=$(mktemp -d)
+    ai_bin=$(mktemp -d)
+    cat > "$ai_bin/claude" <<'MOCK'
+#!/bin/bash
+dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+case "$1 $2" in
+    "--version "*) echo "0.0.0 (Claude Code)"; exit 0 ;;
+    "auth status")
+        if [[ -f "$dir/.e2e-login" ]]; then
+            printf '{"loggedIn":true,"authMethod":"claude.ai","configDirectory":"%s"}\n' "$dir"; exit 0
+        fi
+        printf '{"loggedIn":false,"authMethod":"none","configDirectory":"%s"}\n' "$dir"; exit 1 ;;
+    "auth login") mkdir -p "$dir" && touch "$dir/.e2e-login"; exit 0 ;;
+    "auth logout") rm -f "$dir/.e2e-login"; exit 0 ;;
+esac
+printf 'dir=%s key=%s args=%s\n' "$dir" "${ANTHROPIC_API_KEY-<unset>}" "$*"
+exit "${E2E_CLAUDE_EXIT:-0}"
+MOCK
+    chmod +x "$ai_bin/claude"
+    local aienv=(env HOME="$ai_home" PATH="$ai_bin:$PATH" ANTHROPIC_API_KEY=e2e-key)
+    local profiles="$ai_home/.config/ctx/ai/claude"
+
+    run_cmd "${aienv[@]}" ctx ai add claude company --no-login --description "E2E company"
+    assert_eq "$?" "0" "ctx ai add claude company"
+    run_cmd "${aienv[@]}" ctx ai add claude personal --no-login
+    assert_eq "$?" "0" "ctx ai add claude personal"
+    run_cmd "${aienv[@]}" ctx ai add claude company --no-login
+    assert_eq "$?" "1" "Duplicate profile is rejected"
+
+    run_cmd "${aienv[@]}" ctx ai login claude company
+    assert_eq "$?" "0" "ctx ai login claude company"
+    run_cmd "${aienv[@]}" ctx ai status claude company
+    assert_eq "$?" "0" "Logged-in profile reports authenticated"
+    run_cmd "${aienv[@]}" ctx ai status claude personal
+    assert_eq "$?" "1" "Other profile is still unauthenticated"
+
+    out=$("${aienv[@]}" ctx ai run claude company -- -p hi 2>&1)
+    assert_eq "$out" "dir=$profiles/company key=<unset> args=-p hi" "ctx ai run uses the profile dir and hides API keys"
+    "${aienv[@]}" E2E_CLAUDE_EXIT=5 ctx ai run claude company >/dev/null 2>&1
+    assert_eq "$?" "5" "ctx ai run preserves the provider exit code"
+
+    out=$("${aienv[@]}" ctx ai list --json 2>/dev/null)
+    assert_contains "$out" '"name": "personal"' "ctx ai list --json lists profiles"
+
+    out=$("${aienv[@]}" bash -c '
+        eval "$(ctx shell-hook --shell bash)"
+        ctx ai use claude personal 2>/dev/null
+        echo "use=${CLAUDE_CONFIG_DIR-}|${ANTHROPIC_API_KEY-<unset>}"
+        ctx ai deactivate claude 2>/dev/null
+        echo "deactivate=${CLAUDE_CONFIG_DIR-<unset>}|${ANTHROPIC_API_KEY-<unset>}"
+        claude-company shortcut-arg
+    ' 2>&1)
+    assert_contains "$out" "use=$profiles/personal|<unset>" "ctx ai use switches the current shell"
+    assert_contains "$out" "deactivate=<unset>|e2e-key" "ctx ai deactivate restores the environment"
+    assert_contains "$out" "dir=$profiles/company key=<unset> args=shortcut-arg" "claude-company shortcut runs the profile"
+
+    run_cmd "${aienv[@]}" ctx ai remove claude company --yes --purge
+    assert_eq "$?" "0" "ctx ai remove --purge"
+    if [[ -d "$profiles/company" ]]; then
+        log_fail "Purged profile directory still exists"
+    else
+        log_success "Purged profile directory is deleted"
+    fi
+    if [[ -d "$profiles/personal" ]]; then
+        log_success "Other profile directory is kept"
+    else
+        log_fail "Other profile directory was deleted"
+    fi
+
+    rm -rf "${ai_home:?}" "${ai_bin:?}"
+}
+
 #
 # MAIN
 #
@@ -802,6 +880,7 @@ main() {
     test_aliases
     test_invalid_context
     test_exit_codes
+    test_ai_profiles
 
     # Cleanup
     cleanup

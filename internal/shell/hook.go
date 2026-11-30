@@ -112,6 +112,7 @@ func GenerateHook(shellType ShellType, cfg HookConfig) (string, error) {
 		"EnvFile":      filepath.Join(cfg.StateDir, "current.env"),
 		"NameFile":     filepath.Join(cfg.StateDir, "current.name"),
 		"PromptFormat": shellPromptFormat,
+		"Shell":        string(shellType),
 	}
 
 	var buf bytes.Buffer
@@ -126,13 +127,26 @@ const bashHookTemplate = `# ctx shell integration for bash
 # Add this to your ~/.bashrc:
 #   eval "$(ctx shell-hook)"
 
+# Run a ctx command that prints shell code and evaluate it in this shell.
+# The AI shell state is handed to that one process only: it stays an
+# unexported shell variable so child processes never inherit it.
+__ctx_eval() {
+    local __ctx_out
+    __ctx_out=$(__CTX_AI_STATE="${__ctx_ai_state-}" command ctx "$@") || return $?
+    eval "$__ctx_out"
+}
+
 # ctx wrapper function - captures env vars for this shell session
 ctx() {
-    # Check for help flags - pass through directly
-    if [[ "$*" == *"--help"* || "$*" == *"-h"* ]]; then
-        command ctx "$@"
-        return $?
-    fi
+    # Check for help flags (exact arguments, up to "--") - pass through directly
+    local __ctx_a
+    for __ctx_a in "$@"; do
+        [[ "$__ctx_a" == "--" ]] && break
+        if [[ "$__ctx_a" == "--help" || "$__ctx_a" == "-h" ]]; then
+            command ctx "$@"
+            return $?
+        fi
+    done
 
     if [[ "$1" == "use" && $# -ge 2 ]]; then
         # First, run the actual switch (with side effects like VPN, kubectl, etc.)
@@ -145,6 +159,8 @@ ctx() {
             if [[ -f "{{.EnvFile}}" ]]; then
                 source "{{.EnvFile}}"
             fi
+            # Apply the context's AI profiles (ctx ai) in this shell
+            __ctx_eval ai sync --shell {{.Shell}}
         fi
         return $exit_code
     elif [[ "$1" == "deactivate" && $# -eq 1 ]]; then
@@ -160,6 +176,8 @@ ctx() {
         if [[ $exit_code -eq 0 ]]; then
             # Then unset the env vars in this shell
             eval "$unset_output"
+            # Restore the environment AI profiles had replaced
+            __ctx_eval ai sync --shell {{.Shell}}
         fi
         return $exit_code
     elif [[ "$1" == "logout" ]]; then
@@ -174,8 +192,29 @@ ctx() {
         if [[ $exit_code -eq 0 ]]; then
             # Then unset the env vars in this shell
             eval "$unset_output"
+            # Restore the environment AI profiles had replaced
+            __ctx_eval ai sync --shell {{.Shell}}
         fi
         return $exit_code
+    elif [[ "$1" == "ai" ]]; then
+        case "$2" in
+            use|deactivate)
+                # Prints shell code that switches the AI profile in this shell
+                __ctx_eval "$@" --export --shell {{.Shell}}
+                return $?
+                ;;
+            add|import|remove|rm|default)
+                command ctx "$@"
+                local exit_code=$?
+                # Refresh shortcuts and active profiles after registry changes
+                __ctx_eval ai sync --shortcuts --shell {{.Shell}}
+                return $exit_code
+                ;;
+            *)
+                command ctx "$@"
+                return $?
+                ;;
+        esac
     else
         command ctx "$@"
     fi
@@ -228,19 +267,35 @@ fi
 if [[ -z "$CTX_CURRENT" && -f "{{.EnvFile}}" ]]; then
     source "{{.EnvFile}}"
 fi
+
+# AI profiles: apply context/default profiles and define shortcuts (ctx ai)
+__ctx_eval ai sync --shortcuts --shell {{.Shell}}
 `
 
 const zshHookTemplate = `# ctx shell integration for zsh
 # Add this to your ~/.zshrc:
 #   eval "$(ctx shell-hook)"
 
+# Run a ctx command that prints shell code and evaluate it in this shell.
+# The AI shell state is handed to that one process only: it stays an
+# unexported shell variable so child processes never inherit it.
+__ctx_eval() {
+    local __ctx_out
+    __ctx_out=$(__CTX_AI_STATE="${__ctx_ai_state-}" command ctx "$@") || return $?
+    eval "$__ctx_out"
+}
+
 # ctx wrapper function - captures env vars for this shell session
 ctx() {
-    # Check for help flags - pass through directly
-    if [[ "$*" == *"--help"* || "$*" == *"-h"* ]]; then
-        command ctx "$@"
-        return $?
-    fi
+    # Check for help flags (exact arguments, up to "--") - pass through directly
+    local __ctx_a
+    for __ctx_a in "$@"; do
+        [[ "$__ctx_a" == "--" ]] && break
+        if [[ "$__ctx_a" == "--help" || "$__ctx_a" == "-h" ]]; then
+            command ctx "$@"
+            return $?
+        fi
+    done
 
     if [[ "$1" == "use" && $# -ge 2 ]]; then
         # First, run the actual switch (with side effects like VPN, kubectl, etc.)
@@ -253,6 +308,8 @@ ctx() {
             if [[ -f "{{.EnvFile}}" ]]; then
                 source "{{.EnvFile}}"
             fi
+            # Apply the context's AI profiles (ctx ai) in this shell
+            __ctx_eval ai sync --shell {{.Shell}}
         fi
         return $exit_code
     elif [[ "$1" == "deactivate" && $# -eq 1 ]]; then
@@ -268,6 +325,8 @@ ctx() {
         if [[ $exit_code -eq 0 ]]; then
             # Then unset the env vars in this shell
             eval "$unset_output"
+            # Restore the environment AI profiles had replaced
+            __ctx_eval ai sync --shell {{.Shell}}
         fi
         return $exit_code
     elif [[ "$1" == "logout" ]]; then
@@ -282,8 +341,29 @@ ctx() {
         if [[ $exit_code -eq 0 ]]; then
             # Then unset the env vars in this shell
             eval "$unset_output"
+            # Restore the environment AI profiles had replaced
+            __ctx_eval ai sync --shell {{.Shell}}
         fi
         return $exit_code
+    elif [[ "$1" == "ai" ]]; then
+        case "$2" in
+            use|deactivate)
+                # Prints shell code that switches the AI profile in this shell
+                __ctx_eval "$@" --export --shell {{.Shell}}
+                return $?
+                ;;
+            add|import|remove|rm|default)
+                command ctx "$@"
+                local exit_code=$?
+                # Refresh shortcuts and active profiles after registry changes
+                __ctx_eval ai sync --shortcuts --shell {{.Shell}}
+                return $exit_code
+                ;;
+            *)
+                command ctx "$@"
+                return $?
+                ;;
+        esac
     else
         command ctx "$@"
     fi
@@ -325,6 +405,9 @@ fi
 if [[ -z "$CTX_CURRENT" && -f "{{.EnvFile}}" ]]; then
     source "{{.EnvFile}}"
 fi
+
+# AI profiles: apply context/default profiles and define shortcuts (ctx ai)
+__ctx_eval ai sync --shortcuts --shell {{.Shell}}
 `
 
 const fishHookTemplate = `# ctx shell integration for fish
@@ -344,6 +427,20 @@ function __ctx_parse_env
             set var_value (string trim -c '"' -- $var_value)
             set -gx $var_name $var_value
         end
+    end
+end
+
+# Run a ctx command that prints fish code and evaluate it in this shell.
+# The AI shell state is handed to that one process only: it stays an
+# unexported shell variable so child processes never inherit it.
+function __ctx_eval
+    set -l __ctx_out (env __CTX_AI_STATE="$__ctx_ai_state" ctx $argv)
+    set -l __ctx_status $status
+    if test $__ctx_status -ne 0
+        return $__ctx_status
+    end
+    if test (count $__ctx_out) -gt 0
+        printf '%s\n' $__ctx_out | source
     end
 end
 
@@ -375,6 +472,8 @@ function ctx --wraps=ctx --description 'Unified cloud context manager'
                     end
                 end
             end
+            # Apply the context's AI profiles (ctx ai) in this shell
+            __ctx_eval ai sync --shell fish
         end
         return $exit_code
     else if test "$argv[1]" = "deactivate"; and test (count $argv) -eq 1
@@ -392,6 +491,8 @@ function ctx --wraps=ctx --description 'Unified cloud context manager'
                 set -l var_name (string replace 'unset ' '' -- $line)
                 set -e $var_name
             end
+            # Restore the environment AI profiles had replaced
+            __ctx_eval ai sync --shell fish
         end
         return $exit_code
     else if test "$argv[1]" = "logout"
@@ -408,8 +509,26 @@ function ctx --wraps=ctx --description 'Unified cloud context manager'
                 set -l var_name (string replace 'unset ' '' -- $line)
                 set -e $var_name
             end
+            # Restore the environment AI profiles had replaced
+            __ctx_eval ai sync --shell fish
         end
         return $exit_code
+    else if test "$argv[1]" = "ai"
+        switch "$argv[2]"
+            case use deactivate
+                # Prints fish code that switches the AI profile in this shell
+                __ctx_eval $argv --export --shell fish
+                return $status
+            case add import remove rm default
+                command ctx $argv
+                set -l exit_code $status
+                # Refresh shortcuts and active profiles after registry changes
+                __ctx_eval ai sync --shortcuts --shell fish
+                return $exit_code
+            case '*'
+                command ctx $argv
+                return $status
+        end
     else
         command ctx $argv
     end
@@ -469,4 +588,7 @@ if test -z "$CTX_CURRENT"; and test -f "{{.EnvFile}}"
         end
     end
 end
+
+# AI profiles: apply context/default profiles and define shortcuts (ctx ai)
+__ctx_eval ai sync --shortcuts --shell fish
 `

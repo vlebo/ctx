@@ -440,6 +440,15 @@ type EditorConfig struct {
 	Workspace string     `yaml:"workspace,omitempty" mapstructure:"workspace"`
 }
 
+// AIProviderRef selects an AI profile for one provider in a context.
+// Profiles themselves live in the AI profile registry (ctx ai add), so many
+// contexts can share one account without duplicating credentials.
+type AIProviderRef struct {
+	Profile string `yaml:"profile,omitempty" mapstructure:"profile"`
+	// Disabled lets a child context opt out of a provider set by its parent.
+	Disabled bool `yaml:"disabled,omitempty" mapstructure:"disabled"`
+}
+
 // ContextConfig represents a complete context configuration.
 type ContextConfig struct {
 	// Cloud Providers
@@ -469,6 +478,8 @@ type ContextConfig struct {
 	Browser *BrowserConfig `yaml:"browser,omitempty" mapstructure:"browser"`
 	// Editor/IDE
 	Editor *EditorConfig `yaml:"editor,omitempty" mapstructure:"editor"`
+	// AI assistant profiles, keyed by provider name (for example "claude")
+	AI map[string]*AIProviderRef `yaml:"ai,omitempty" mapstructure:"ai"`
 	// Custom Environment Variables
 	Env map[string]string `yaml:"env,omitempty" mapstructure:"env"`
 	// URLs for quick access (ctx open)
@@ -558,7 +569,23 @@ func (c *ContextConfig) GetExtras() []string {
 	if c.Editor != nil {
 		extras = append(extras, "editor")
 	}
+	if len(c.ActiveAI()) > 0 {
+		extras = append(extras, "ai")
+	}
 	return extras
+}
+
+// ActiveAI returns the AI profile per provider that this context activates,
+// skipping disabled entries.
+func (c *ContextConfig) ActiveAI() map[string]string {
+	out := map[string]string{}
+	for provider, ref := range c.AI {
+		if ref == nil || ref.Disabled || ref.Profile == "" {
+			continue
+		}
+		out[provider] = ref.Profile
+	}
+	return out
 }
 
 // IsProd returns true if the context is for a production environment.
