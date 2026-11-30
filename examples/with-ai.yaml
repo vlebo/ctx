@@ -1,0 +1,22 @@
+# Context with an AI assistant profile.
+#
+# Register the profile once (it can be shared by many contexts):
+#   ctx ai add claude company
+#
+# Then `ctx use opsfabric-dev` makes plain `claude` use the company account
+# in the current shell; `ctx deactivate` restores the previous environment.
+name: opsfabric-dev
+description: OpsFabric development environment
+environment: development
+
+aws:
+  profile: opsfabric-dev
+  region: eu-central-1
+
+kubernetes:
+  context: opsfabric-dev
+  namespace: development
+
+ai:
+  claude:
+    profile: company

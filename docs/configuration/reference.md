@@ -296,6 +296,19 @@ Vim runs in the foreground (terminal); VSCode and Sublime run detached.
 
 This does NOT set `EDITOR` or `VISUAL` environment variables to avoid clobbering global preferences.
 
+## AI
+
+```yaml
+ai:
+  claude:
+    profile: string         # AI profile name (see 'ctx ai list')
+    disabled: bool          # Opt out of a provider inherited from a parent
+```
+
+Selects an AI assistant profile per provider. Profiles are registered with
+`ctx ai add` and can be shared by any number of contexts. Only implemented
+providers (`claude`) can be activated. See [AI Assistant Profiles](../features/ai.md).
+
 ## URLs
 
 ```yaml
