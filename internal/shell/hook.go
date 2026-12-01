@@ -174,10 +174,11 @@ ctx() {
         local exit_code=$?
 
         if [[ $exit_code -eq 0 ]]; then
+            # Restore the environment AI profiles had replaced, before the
+            # context's own variables are unset (so none of them come back)
+            __ctx_eval ai sync --no-context --shell {{.Shell}}
             # Then unset the env vars in this shell
             eval "$unset_output"
-            # Restore the environment AI profiles had replaced
-            __ctx_eval ai sync --shell {{.Shell}}
         fi
         return $exit_code
     elif [[ "$1" == "logout" ]]; then
@@ -190,10 +191,11 @@ ctx() {
         local exit_code=$?
 
         if [[ $exit_code -eq 0 ]]; then
+            # Restore the environment AI profiles had replaced, before the
+            # context's own variables are unset (so none of them come back)
+            __ctx_eval ai sync --no-context --shell {{.Shell}}
             # Then unset the env vars in this shell
             eval "$unset_output"
-            # Restore the environment AI profiles had replaced
-            __ctx_eval ai sync --shell {{.Shell}}
         fi
         return $exit_code
     elif [[ "$1" == "ai" ]]; then
@@ -323,10 +325,11 @@ ctx() {
         local exit_code=$?
 
         if [[ $exit_code -eq 0 ]]; then
+            # Restore the environment AI profiles had replaced, before the
+            # context's own variables are unset (so none of them come back)
+            __ctx_eval ai sync --no-context --shell {{.Shell}}
             # Then unset the env vars in this shell
             eval "$unset_output"
-            # Restore the environment AI profiles had replaced
-            __ctx_eval ai sync --shell {{.Shell}}
         fi
         return $exit_code
     elif [[ "$1" == "logout" ]]; then
@@ -339,10 +342,11 @@ ctx() {
         local exit_code=$?
 
         if [[ $exit_code -eq 0 ]]; then
+            # Restore the environment AI profiles had replaced, before the
+            # context's own variables are unset (so none of them come back)
+            __ctx_eval ai sync --no-context --shell {{.Shell}}
             # Then unset the env vars in this shell
             eval "$unset_output"
-            # Restore the environment AI profiles had replaced
-            __ctx_eval ai sync --shell {{.Shell}}
         fi
         return $exit_code
     elif [[ "$1" == "ai" ]]; then
@@ -486,13 +490,14 @@ function ctx --wraps=ctx --description 'Unified cloud context manager'
         set -l exit_code $status
 
         if test $exit_code -eq 0
+            # Restore the environment AI profiles had replaced, before the
+            # context's own variables are unset (so none of them come back)
+            __ctx_eval ai sync --no-context --shell fish
             # Then unset the env vars in this shell
             for line in $unset_output
                 set -l var_name (string replace 'unset ' '' -- $line)
                 set -e $var_name
             end
-            # Restore the environment AI profiles had replaced
-            __ctx_eval ai sync --shell fish
         end
         return $exit_code
     else if test "$argv[1]" = "logout"
@@ -504,13 +509,14 @@ function ctx --wraps=ctx --description 'Unified cloud context manager'
         set -l exit_code $status
 
         if test $exit_code -eq 0
+            # Restore the environment AI profiles had replaced, before the
+            # context's own variables are unset (so none of them come back)
+            __ctx_eval ai sync --no-context --shell fish
             # Then unset the env vars in this shell
             for line in $unset_output
                 set -l var_name (string replace 'unset ' '' -- $line)
                 set -e $var_name
             end
-            # Restore the environment AI profiles had replaced
-            __ctx_eval ai sync --shell fish
         end
         return $exit_code
     else if test "$argv[1]" = "ai"

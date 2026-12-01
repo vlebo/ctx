@@ -36,8 +36,12 @@ func RenderOps(sh ShellType, ops []ai.Op) (string, error) {
 		switch sh {
 		case ShellFish:
 			switch {
-			case op.Unset:
+			case op.Unset && op.Local:
 				fmt.Fprintf(&b, "set -q %[1]s; and set -e -g %[1]s\n", op.Name)
+			case op.Unset:
+				// A universal (set -U) survives 'set -e -g': hide it behind an
+				// empty, unexported global so child processes do not see it.
+				fmt.Fprintf(&b, "set -q %[1]s; and set -e -g %[1]s\nset -qU %[1]s; and set -gu %[1]s ''\n", op.Name)
 			case op.Local:
 				fmt.Fprintf(&b, "set -g %s %s\n", op.Name, QuoteFish(op.Value))
 			default:

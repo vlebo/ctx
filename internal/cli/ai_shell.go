@@ -138,14 +138,15 @@ func (e *aiEnv) desiredProfiles(reg *ai.Registry, st *ai.ShellState) (map[string
 			continue
 		}
 		dir, err := e.store.PrepareProfileDir(p)
-		if err != nil {
-			return nil, notes, err
+		if err == nil {
+			var patch ai.EnvironmentPatch
+			if patch, err = prov.Environment(p, dir); err == nil {
+				desired[provName] = ai.Desired{Patch: patch, Profile: p.Name, Source: source}
+				continue
+			}
 		}
-		patch, err := prov.Environment(p, dir)
-		if err != nil {
-			return nil, notes, err
-		}
-		desired[provName] = ai.Desired{Patch: patch, Profile: p.Name, Source: source}
+		// Skip this provider so the rest of the shell is still synced.
+		notes = append(notes, fmt.Sprintf("%s: profile '%s' not applied: %v", prov.DisplayName(), p.Name, err))
 	}
 	return desired, notes, nil
 }
@@ -204,9 +205,10 @@ shell, use 'ctx ai run'.`,
 				if len(args) == 2 {
 					name = args[1]
 				}
+				// No eval fallback: without the hook the saved originals would be lost.
 				return fmt.Errorf("the ctx shell hook is not loaded in this shell, so it cannot be changed.\n"+
-					"Add eval \"$(ctx shell-hook)\" to your shell rc file, or run:\n"+
-					"  eval \"$(ctx ai use %s %s --export)\"", args[0], name)
+					"Add eval \"$(ctx shell-hook)\" to your shell rc file, or run the profile once with:\n"+
+					"  ctx ai run %s %s", args[0], name)
 			}
 			shType, err := shellFlag(sh)
 			if err != nil {
@@ -271,13 +273,8 @@ context selects a profile for the provider, that profile applies again.`,
 				return fmt.Errorf("name a provider (for example 'ctx ai deactivate claude') or use --all")
 			}
 			if !export {
-				target := "--all"
-				if len(args) == 1 {
-					target = args[0]
-				}
-				return fmt.Errorf("the ctx shell hook is not loaded in this shell, so it cannot be changed.\n"+
-					"Add eval \"$(ctx shell-hook)\" to your shell rc file, or run:\n"+
-					"  eval \"$(ctx ai deactivate %s --export)\"", target)
+				return fmt.Errorf("the ctx shell hook is not loaded in this shell, so it cannot be changed.\n" +
+					"Add eval \"$(ctx shell-hook)\" to your shell rc file")
 			}
 			shType, err := shellFlag(sh)
 			if err != nil {
@@ -338,6 +335,7 @@ func newAISyncCmd() *cobra.Command {
 	var (
 		sh        string
 		shortcuts bool
+		noContext bool
 	)
 	cmd := &cobra.Command{
 		Use:    "sync",
@@ -348,6 +346,10 @@ func newAISyncCmd() *cobra.Command {
 			shType, err := shellFlag(sh)
 			if err != nil {
 				return err
+			}
+			if noContext {
+				// The hook is leaving the context: ignore its ai: block.
+				_ = os.Unsetenv("CTX_CURRENT")
 			}
 			env, err := loadAIEnv()
 			if err != nil {
@@ -379,6 +381,7 @@ func newAISyncCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&sh, "shell", "", "Shell type (bash, zsh, fish)")
 	cmd.Flags().BoolVar(&shortcuts, "shortcuts", false, "Also (re)define profile shortcuts")
+	cmd.Flags().BoolVar(&noContext, "no-context", false, "Ignore the active context (used while deactivating it)")
 	return cmd
 }
 

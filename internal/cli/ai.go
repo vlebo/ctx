@@ -149,7 +149,12 @@ func (e *aiEnv) target(prov ai.Provider, p *ai.Profile) (ai.Target, error) {
 	if err != nil {
 		return ai.Target{}, err
 	}
-	base := ai.EnvironmentPatch{Unset: []string{ai.ShellStateEnv}}.Apply(os.Environ())
+	// The markers name the profile actually running, so nested ctx calls and
+	// shells started inside it agree with CLAUDE_CONFIG_DIR.
+	base := ai.EnvironmentPatch{
+		Set:   map[string]string{ai.MarkerName(p.Provider): p.Name, ai.SourceMarkerName(p.Provider): ai.SourceShell},
+		Unset: []string{ai.ShellStateEnv},
+	}.Apply(os.Environ())
 	return ai.Target{Profile: p, Dir: dir, Env: patch.Apply(base)}, nil
 }
 
@@ -217,7 +222,9 @@ func (e *aiEnv) referencingContexts(provider, name string) []string {
 // registry default.
 func (e *aiEnv) resolveRunProfile(provider string, reg *ai.Registry) (string, error) {
 	if name := os.Getenv(ai.MarkerName(provider)); name != "" {
-		return name, nil
+		if _, err := reg.Get(provider, name); err == nil {
+			return name, nil
+		}
 	}
 	if ctxName := os.Getenv("CTX_CURRENT"); ctxName != "" {
 		if cfg, err := e.mgr.LoadContext(ctxName); err == nil {

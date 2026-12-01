@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vlebo/ctx/internal/ai/aitest"
 )
 
 // shellScript exercises the shell hook end to end. Each "show" line prints
@@ -50,6 +52,10 @@ ctx ai remove claude temp --yes
 show removed-active
 ctx ai deactivate claude
 show nothing-active
+ctx use proxy
+show ctx-proxy
+ctx deactivate
+show proxy-deactivated
 `
 
 func TestAIShellIntegration(t *testing.T) {
@@ -65,6 +71,8 @@ func TestAIShellIntegration(t *testing.T) {
 			os.MkdirAll(ctxDir, 0o755)
 			os.WriteFile(filepath.Join(ctxDir, "dev.yaml"), []byte("name: dev\nenvironment: development\nai:\n  claude:\n    profile: company\n"), 0o644)
 			os.WriteFile(filepath.Join(ctxDir, "stage.yaml"), []byte("name: stage\nenvironment: development\nai:\n  claude:\n    profile: personal\n"), 0o644)
+			// The context's own value hidden by the profile must not come back on deactivate.
+			os.WriteFile(filepath.Join(ctxDir, "proxy.yaml"), []byte("name: proxy\nenvironment: development\nenv:\n  ANTHROPIC_BASE_URL: https://proxy.example\nai:\n  claude:\n    profile: company\n"), 0o644)
 
 			args := []string{"-c", shellScript}
 			if sh == "zsh" {
@@ -73,7 +81,7 @@ func TestAIShellIntegration(t *testing.T) {
 			since := time.Now()
 			cmd := exec.Command(bin, args...)
 			cmd.Dir = h.work
-			env := h.env("SHELL_NAME=" + sh)
+			env := h.env("SHELL_NAME="+sh, aitest.EnvEchoVars+"=CTX_AI_CLAUDE,CTX_AI_CLAUDE_SOURCE")
 			// The script sets its own ANTHROPIC_API_KEY.
 			cmd.Env = env
 			out, err := cmd.CombinedOutput()
@@ -104,8 +112,11 @@ func TestAIShellIntegration(t *testing.T) {
 				"shell-over-ctx":  "CCD=" + company + "|KEY=<unset>|URL=<unset>|MARK=company/shell|OTHER=untouched",
 				"back-to-ctx":     "CCD=" + personal + "|KEY=<unset>|URL=<unset>|MARK=personal/context|OTHER=untouched",
 				"ctx-deactivated": orig,
-				"removed-active":  orig,
-				"nothing-active":  orig,
+				"ctx-proxy":       "CCD=" + company + "|KEY=<unset>|URL=<unset>|MARK=company/context|OTHER=untouched",
+				// ctx deactivate unsets context variables (it does not restore them).
+				"proxy-deactivated": "CCD=<unset>|KEY=orig 'quoted' $x|URL=<unset>|MARK=<unset>/<unset>|OTHER=untouched",
+				"removed-active":    orig,
+				"nothing-active":    orig,
 			}
 			for step, w := range want {
 				if got[step] != w {
@@ -121,7 +132,7 @@ func TestAIShellIntegration(t *testing.T) {
 				t.Fatalf("expected 2 assistant runs, got %d", len(recs))
 			}
 			for _, r := range recs {
-				if r.ConfigDir != company || len(r.AuthVarsSeen) > 0 {
+				if r.ConfigDir != company || len(r.AuthVarsSeen) > 0 || r.Echo["CTX_AI_CLAUDE"] != "company" || r.Echo["CTX_AI_CLAUDE_SOURCE"] != "shell" {
 					t.Errorf("run record = %+v", r)
 				}
 			}

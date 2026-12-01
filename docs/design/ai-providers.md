@@ -291,7 +291,7 @@ Restoring original values needs a snapshot. That snapshot may contain secrets, f
 - Shell startup: after the existing "source last context" step, run `ai sync` (picks up a context's AI profile and the opt-in default), then load shortcuts.
 - `ai sync` prints nothing when no AI state applies, so non-AI users see no change.
 - Rendering: bash/zsh values in single quotes with `'\''` escaping. Fish uses `string escape`-compatible quoting and `set -gx` / `set -e`. Variable names are validated against `^[A-Za-z_][A-Za-z0-9_]*$` before rendering. Fish doesn't reuse the fragile `export K="V"` parser: AI output is native fish code piped to `source`.
-- Without the hook: `ctx ai use` prints `eval "$(ctx ai use claude company --export)"` guidance, matching existing `ctx use --export` behaviour.
+- Without the hook: `ctx ai use` explains how to load it and suggests `ctx ai run`. (An `eval "$(... --export)"` fallback was dropped: without the hook the saved original values are not passed back to ctx, so deactivating would unset them.)
 
 ### 8.3 Shortcuts
 - Default name `{provider}-{profile}`, configurable per provider via `shortcut_pattern` and per profile via `alias`.

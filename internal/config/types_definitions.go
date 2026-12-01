@@ -640,6 +640,15 @@ func (c *ContextConfig) MergeFrom(other *ContextConfig) {
 	childTags := c.Tags
 	childEnv := c.Env
 	childURLs := c.URLs
+	// Copies: mergo would otherwise fill the child's entries from the parent's.
+	childAI := make(map[string]*AIProviderRef, len(c.AI))
+	for k, v := range c.AI {
+		if v != nil {
+			cp := *v
+			v = &cp
+		}
+		childAI[k] = v
+	}
 
 	// Deep merge parent into child (fills zero values from parent)
 	mergo.Merge(c, other)
@@ -649,6 +658,15 @@ func (c *ContextConfig) MergeFrom(other *ContextConfig) {
 	c.Extends = extends
 	c.Abstract = abstract
 	c.Aliases = aliases
+
+	// AI: a child's entry replaces the parent's whole entry, so a child can
+	// set a profile under a parent's disabled: true.
+	if len(other.AI) > 0 || len(childAI) > 0 {
+		merged := make(map[string]*AIProviderRef)
+		maps.Copy(merged, other.AI)
+		maps.Copy(merged, childAI)
+		c.AI = merged
+	}
 
 	// Maps: merge with child values taking precedence
 	if len(other.Env) > 0 || len(childEnv) > 0 {

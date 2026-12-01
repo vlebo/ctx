@@ -47,6 +47,12 @@ ai:
   claude:
     disabled: true
 `)
+	writeContext(t, mgr, "reenable", `name: reenable
+extends: optout
+ai:
+  claude:
+    profile: work
+`)
 	writeContext(t, mgr, "templated", `name: templated
 extends: base
 env:
@@ -60,6 +66,7 @@ ai:
 		"dev":       {"claude": "company", "codex": "personal"},
 		"override":  {"claude": "consulting", "codex": "personal"},
 		"optout":    {"codex": "personal"},
+		"reenable":  {"claude": "work", "codex": "personal"},
 		"templated": {"claude": "templated-acct", "codex": "personal"},
 	}
 	for name, want := range tests {

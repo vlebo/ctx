@@ -126,7 +126,7 @@ func TestRenderOps_Fish(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "set -gx A 'it\\'s \\\\ here'\nset -q B; and set -e -g B\nset -g C 'local'\n"
+	want := "set -gx A 'it\\'s \\\\ here'\nset -q B; and set -e -g B\nset -qU B; and set -gu B ''\nset -g C 'local'\n"
 	if code != want {
 		t.Errorf("fish code =\n%s\nwant\n%s", code, want)
 	}

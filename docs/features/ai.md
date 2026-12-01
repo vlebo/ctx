@@ -220,7 +220,7 @@ ctx ai deactivate claude    # back to the previous environment
   the remembered values: deactivating there unsets the variables and says so.
 
 Requires the ctx shell hook. Without it, `ctx ai use` explains how to load it
-or how to apply the change with `eval "$(ctx ai use claude company --export)"`.
+and suggests `ctx ai run` instead.
 
 ## Contexts
 
