@@ -440,6 +440,15 @@ type EditorConfig struct {
 	Workspace string     `yaml:"workspace,omitempty" mapstructure:"workspace"`
 }
 
+// AIProviderRef selects an AI profile for one provider in a context.
+// Profiles themselves live in the AI profile registry (ctx ai add), so many
+// contexts can share one account without duplicating credentials.
+type AIProviderRef struct {
+	Profile string `yaml:"profile,omitempty" mapstructure:"profile"`
+	// Disabled lets a child context opt out of a provider set by its parent.
+	Disabled bool `yaml:"disabled,omitempty" mapstructure:"disabled"`
+}
+
 // ContextConfig represents a complete context configuration.
 type ContextConfig struct {
 	// Cloud Providers
@@ -469,6 +478,8 @@ type ContextConfig struct {
 	Browser *BrowserConfig `yaml:"browser,omitempty" mapstructure:"browser"`
 	// Editor/IDE
 	Editor *EditorConfig `yaml:"editor,omitempty" mapstructure:"editor"`
+	// AI assistant profiles, keyed by provider name (for example "claude")
+	AI map[string]*AIProviderRef `yaml:"ai,omitempty" mapstructure:"ai"`
 	// Custom Environment Variables
 	Env map[string]string `yaml:"env,omitempty" mapstructure:"env"`
 	// URLs for quick access (ctx open)
@@ -558,7 +569,23 @@ func (c *ContextConfig) GetExtras() []string {
 	if c.Editor != nil {
 		extras = append(extras, "editor")
 	}
+	if len(c.ActiveAI()) > 0 {
+		extras = append(extras, "ai")
+	}
 	return extras
+}
+
+// ActiveAI returns the AI profile per provider that this context activates,
+// skipping disabled entries.
+func (c *ContextConfig) ActiveAI() map[string]string {
+	out := map[string]string{}
+	for provider, ref := range c.AI {
+		if ref == nil || ref.Disabled || ref.Profile == "" {
+			continue
+		}
+		out[provider] = ref.Profile
+	}
+	return out
 }
 
 // IsProd returns true if the context is for a production environment.
@@ -613,6 +640,15 @@ func (c *ContextConfig) MergeFrom(other *ContextConfig) {
 	childTags := c.Tags
 	childEnv := c.Env
 	childURLs := c.URLs
+	// Copies: mergo would otherwise fill the child's entries from the parent's.
+	childAI := make(map[string]*AIProviderRef, len(c.AI))
+	for k, v := range c.AI {
+		if v != nil {
+			cp := *v
+			v = &cp
+		}
+		childAI[k] = v
+	}
 
 	// Deep merge parent into child (fills zero values from parent)
 	mergo.Merge(c, other)
@@ -622,6 +658,15 @@ func (c *ContextConfig) MergeFrom(other *ContextConfig) {
 	c.Extends = extends
 	c.Abstract = abstract
 	c.Aliases = aliases
+
+	// AI: a child's entry replaces the parent's whole entry, so a child can
+	// set a profile under a parent's disabled: true.
+	if len(other.AI) > 0 || len(childAI) > 0 {
+		merged := make(map[string]*AIProviderRef)
+		maps.Copy(merged, other.AI)
+		maps.Copy(merged, childAI)
+		c.AI = merged
+	}
 
 	// Maps: merge with child values taking precedence
 	if len(other.Env) > 0 || len(childEnv) > 0 {

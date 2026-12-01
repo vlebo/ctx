@@ -221,6 +221,64 @@ ctx open grafana                 # Open grafana URL in browser
 
 Uses the configured browser profile if set.
 
+## AI Assistants
+
+Manage several accounts of an AI coding assistant (Claude Code). See
+[AI Assistant Profiles](features/ai.md) for the full guide.
+
+### `ctx ai add [provider] [name]`
+
+Register a profile with its own configuration directory, and optionally log in.
+
+```bash
+ctx ai add claude                                  # interactive
+ctx ai add claude company --alias claude-company --no-login
+```
+
+### `ctx ai import <provider> <name> --config-dir DIR --reference`
+
+Register an existing configuration directory (for example `~/.claude`) in place. Nothing is copied; `--purge` is refused for it.
+
+### `ctx ai list [provider] [--json]` / `ctx ai show [provider [name]] [--json]`
+
+List profiles with their last known login status (no provider is contacted), or show one profile.
+
+### `ctx ai login|logout [provider [name]]`
+
+Run the provider's own browser login or logout for that profile only. Without a name, choose the profile from a list. Login success is reported only after the provider confirms it.
+
+### `ctx ai status [provider [name]] [--json]`
+
+Check login status now. For one profile, exits `0` if authenticated and `1` otherwise.
+
+### `ctx ai run <provider> [name] [--] [args...]`
+
+Run the assistant with a profile without changing the shell. Arguments are passed through; stdin/stdout/stderr, signals and the exit code are the assistant's own.
+
+```bash
+ctx ai run claude company -- -p "Review this repository" --output-format stream-json
+```
+
+### `ctx ai use <provider> [name]` / `ctx ai deactivate <provider>`
+
+Activate a profile in the current shell only, and restore the previous environment. Requires the shell hook.
+
+### `ctx ai select [provider]`
+
+Choose a profile interactively and run it.
+
+### `ctx ai default <provider> [name]`
+
+Show or set the default profile (`--clear`, `--activate-in-shell`, `--no-activate-in-shell`).
+
+### `ctx ai remove [provider [name]] [--yes] [--purge]`
+
+Remove the registration. `--purge` also logs out and deletes the directory of a profile ctx created.
+
+### `ctx ai providers [--json]` / `ctx ai doctor [provider]`
+
+List providers and their support status; diagnose installation, isolation, profiles and shortcuts.
+
 ## Shell Integration
 
 ### `ctx shell-hook <shell>`

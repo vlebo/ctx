@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Features
+
+- **AI Assistant Profiles (`ctx ai`)**: Register several Claude Code accounts, each with its own isolated configuration directory (`CLAUDE_CONFIG_DIR`): login, settings, history, plugins and MCP configuration. Log in with Claude Code's own browser login (`ctx ai login`), check status (`ctx ai status`, `--json`), and run a profile without touching the shell (`ctx ai run claude company -- -p "..."`) or through a generated shortcut (`claude-company`). Profiles run side by side. `ctx ai use` activates a profile in the current shell only and `ctx ai deactivate` restores the previous environment, including unset vs empty variables. API-key and provider-routing variables that would override a subscription login are kept away from profiles. Existing `~/.claude` setups are never modified and can be registered in place (`ctx ai import --reference`). Only Claude Code is supported. See `docs/features/ai.md`.
+- **AI Account Identity**: `ctx ai status` shows the email, organization and plan each profile is signed in to (when Claude Code reports them), `ctx ai show` repeats it, and `ctx ai login` names the signed-in account and warns when it differs from the profile's expected `--email`.
+- **Profile Picker**: `ctx ai show|login|logout|remove` without a profile let you choose it from a list in a terminal (a single match is used directly); in scripts they fail with the exact command to run and the registered profiles. `ctx ai add` without a provider uses `claude`.
+- **AI Profiles in Contexts**: A context can select a profile with `ai: { claude: { profile: company } }`. It is inherited, can be overridden or disabled (`disabled: true`) by child contexts, and is applied by `ctx use` in the current shell and removed by `ctx deactivate`/`ctx logout`.
+
+### Changes
+
+- **Shell Hook**: The `ctx` wrapper now applies AI profiles after `ctx use`/`ctx deactivate`/`ctx logout` and on shell start, and defines profile shortcuts. Shells without AI profiles see no change. The wrapper's `--help`/`-h` check now matches whole arguments only (before `--`), so names containing `-h` (for example `ctx use my-hub`) are no longer passed through unprocessed.
+
 ## [0.1.20] - 2026-11-23
 
 ### Features

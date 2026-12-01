@@ -61,10 +61,13 @@ nav:
       - Browser Profiles: features/browser.md
       - Editor/IDE: features/editor.md
       - Proxy: features/proxy.md
+      - AI Assistant Profiles: features/ai.md
   - CLI Reference: commands.md
   - Environment Variables: environment.md
   - Guides:
       - Tips & Best Practices: guides/tips.md
+  - Design:
+      - AI Providers: design/ai-providers.md
 
 markdown_extensions:
   - admonition

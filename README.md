@@ -40,6 +40,7 @@ $ ctx use acme-prod
 | **Registries** | Docker and NPM registry configuration |
 | **Browser** | Chrome/Firefox profile per context for SSO workflows |
 | **Editor/IDE** | Per-context VS Code, Sublime, Vim/Neovim workspace support |
+| **AI Assistants** | Multiple isolated Claude Code accounts: per shell, per context or per command, running side by side |
 | **Shell** | Per-shell contexts, colored prompts, environment isolation |
 | **Inheritance** | Base/abstract contexts with multi-level inheritance |
 
@@ -92,6 +93,25 @@ aws sts get-caller-identity  # Using your AWS profile
 kubectl get pods             # Connected to your cluster
 ```
 
+## AI Assistant Accounts
+
+Keep several Claude Code subscriptions apart, each with its own login,
+settings and history, and use them side by side:
+
+```bash
+ctx ai add claude personal          # register and log in through the browser
+ctx ai add claude company
+ctx ai status                       # which account each profile is signed in to
+
+claude-personal                     # shortcuts, usable in parallel terminals
+claude-company
+
+ctx ai run claude company -- -p "Review the current Git diff"   # scripts / CI
+```
+
+Or select one per context with `ai: { claude: { profile: company } }`.
+Only Claude Code is supported today.
+
 ## Documentation
 
 Full documentation is available at **[vlebo.github.io/ctx](https://vlebo.github.io/ctx)**
@@ -104,6 +124,7 @@ Full documentation is available at **[vlebo.github.io/ctx](https://vlebo.github.
 - [Secrets Management](https://vlebo.github.io/ctx/secrets/) - Bitwarden, 1Password, Vault, and more
 - [VPN](https://vlebo.github.io/ctx/features/vpn/) - OpenVPN, WireGuard, Tailscale, NetBird
 - [SSH Tunnels](https://vlebo.github.io/ctx/features/tunnels/) - Auto-connect tunnels
+- [AI Assistant Profiles](https://vlebo.github.io/ctx/features/ai/) - Several Claude Code accounts, isolated
 - [Tips & Best Practices](https://vlebo.github.io/ctx/guides/tips/) - Production safety, credential isolation
 
 ## Platform Support

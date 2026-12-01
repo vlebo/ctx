@@ -5,6 +5,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -52,6 +53,7 @@ forwarding for tunnel access to remote services.`,
 	rootCmd.AddCommand(newInitCmd())
 	rootCmd.AddCommand(newShellHookCmd())
 	rootCmd.AddCommand(newCloudCmd())
+	rootCmd.AddCommand(newAICmd())
 
 	return rootCmd
 }
@@ -62,7 +64,10 @@ func Execute() {
 	// Update version after it's been set by main.go
 	rootCmd.Version = Version
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		var silent *silentExitError
+		if !errors.As(err, &silent) {
+			fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		}
 		os.Exit(exitCode(err))
 	}
 }
@@ -192,6 +197,15 @@ func printCurrentContext(ctx *config.ContextConfig) {
 	// Tunnels
 	if len(ctx.Tunnels) > 0 {
 		fmt.Printf("Tunnels: %d defined\n", len(ctx.Tunnels))
+		fmt.Println()
+	}
+
+	// AI assistants
+	if active := ctx.ActiveAI(); len(active) > 0 {
+		fmt.Println("AI:")
+		for _, provider := range sortedStringKeys(active) {
+			fmt.Printf("  %s: %s\n", aiDisplayName(provider), active[provider])
+		}
 		fmt.Println()
 	}
 

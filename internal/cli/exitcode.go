@@ -5,6 +5,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/vlebo/ctx/internal/config"
 )
@@ -20,8 +21,8 @@ const (
 
 // exitCodeError attaches a process exit code to an error.
 type exitCodeError struct {
-	code int
 	err  error
+	code int
 }
 
 func (e *exitCodeError) Error() string { return e.err.Error() }
@@ -32,10 +33,27 @@ func withExitCode(code int, err error) error {
 	return &exitCodeError{code: code, err: err}
 }
 
+// silentExitError makes the process exit with code without printing an
+// error message (the command already reported its outcome).
+type silentExitError struct {
+	code int
+}
+
+func (e *silentExitError) Error() string { return fmt.Sprintf("exit status %d", e.code) }
+
+// silentExit returns an error that exits with code and prints nothing.
+func silentExit(code int) error {
+	return &silentExitError{code: code}
+}
+
 // exitCode returns the process exit code for err.
 func exitCode(err error) int {
 	if err == nil {
 		return ExitOK
+	}
+	var silent *silentExitError
+	if errors.As(err, &silent) {
+		return silent.code
 	}
 	var coded *exitCodeError
 	if errors.As(err, &coded) {

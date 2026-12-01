@@ -149,6 +149,24 @@ secrets:
 
 See [Secrets Management](secrets/index.md) for details.
 
+## AI Assistants
+
+Set per shell by the shell hook when a context (or `ctx ai use`) selects an
+AI profile, and restored on deactivation. They are not written to the shared
+env file. See [AI Assistant Profiles](features/ai.md).
+
+| Variable | Description |
+|----------|-------------|
+| `CLAUDE_CONFIG_DIR` | The Claude Code profile's configuration directory (unset for a profile that uses the default `~/.claude`) |
+| `CTX_AI_CLAUDE` | Active Claude Code profile name |
+| `CTX_AI_CLAUDE_SOURCE` | Why it is active: `shell` (`ctx ai use`), `context` or `default` |
+
+While a Claude Code profile is active, the variables that would override its
+subscription login (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
+`ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_*`, ...) are
+unset in the shell, and restored afterwards. The saved original values live in
+the unexported shell variable `__ctx_ai_state`, which child processes never see.
+
 ## Variable Precedence
 
 When the same variable is set by multiple sources, the order of precedence (highest to lowest):
@@ -167,7 +185,7 @@ After switching context, check what's set:
 echo $AWS_PROFILE
 
 # Check all ctx-related variables
-env | grep -E '^(CTX_|AWS_|GOOGLE_|AZURE_|VAULT_|NOMAD_|CONSUL_)'
+env | grep -E '^(CTX_|AWS_|GOOGLE_|AZURE_|VAULT_|NOMAD_|CONSUL_|CLAUDE_CONFIG_DIR)'
 
 # Check proxy variables
 env | grep -i proxy
